@@ -1,94 +1,72 @@
-# Wine Classification API
+# Wine Classification: API, Streamlit, and MLflow
 
-A small machine learning project that trains a classifier on scikit-learn's Wine dataset and serves predictions through a FastAPI application. The model predicts one of the dataset's three wine classes (`class_0`, `class_1`, or `class_2`); these are class labels, not quality ratings.
+This project trains a classifier on scikit-learn's Wine dataset, serves predictions through FastAPI, provides a Streamlit interface, and records training runs and registered model versions in MLflow. The classifier predicts one of three dataset classes (`class_0`, `class_1`, or `class_2`), not a wine quality rating.
 
-## Project files
+## Run the full system with Docker Compose
 
-```text
-.
-├── app.py             # FastAPI application
-├── train_model.py     # Trains and saves the classifier
-├── model.joblib       # Trained model artifact
-├── requirements.txt   # Python dependencies
-└── Dockerfile         # Container build instructions
+Install Docker Desktop, then from this project directory run:
+
+```bash
+docker compose up --build -d
 ```
 
-## Run locally
+The services are available at:
 
-Use Python 3.12 or newer. From the project directory, install the dependencies and train the model:
+- Streamlit interface: http://localhost:8501
+- FastAPI and Swagger docs: http://localhost:8000/docs
+- MLflow tracking and model registry: http://localhost:5000
+
+Train and register a model from the project directory:
 
 ```bash
 python -m pip install -r requirements.txt
+$env:MLFLOW_TRACKING_URI = "http://127.0.0.1:5000"  # PowerShell
 python train_model.py
 ```
 
-The training script saves `model.joblib` in the project directory and prints the held-out accuracy. Start the API:
+For Command Prompt, set the tracking address with `set MLFLOW_TRACKING_URI=http://127.0.0.1:5000` before running the training script. The default tracking address is `http://127.0.0.1:5000`. Each run logs the Logistic Regression settings, accuracy, macro F1, macro precision, macro recall, `model.joblib`, and an MLflow model artifact. The MLflow model is registered as `WineClassifier`; its version appears in the MLflow UI under **Models**. The local `model.joblib` continues to power the API.
+
+Stop the services with:
+
+```bash
+docker compose down
+```
+
+MLflow's database and artifacts are stored in the `mlflow_data` Docker volume, so they remain available after stopping the services. To remove that saved tracking data as well, use `docker compose down -v`.
+
+## Run without Docker
+
+Use Python 3.12 or newer. Install dependencies and start the MLflow tracking server in one terminal:
+
+```bash
+python -m pip install -r requirements.txt
+mlflow server --backend-store-uri sqlite:///mlflow.db --default-artifact-root ./mlartifacts --host 127.0.0.1 --port 5000
+```
+
+In another terminal, train and register the model:
+
+```bash
+python train_model.py
+```
+
+Then start the API and Streamlit in separate terminals:
 
 ```bash
 python -m uvicorn app:app --reload
 ```
 
-The local API is available at `http://127.0.0.1:8000`. Interactive Swagger documentation is at `http://127.0.0.1:8000/docs`.
-
-## API endpoints
-
-### `GET /`
-
-Returns a message confirming that the API is running:
-
-```json
-{"message": "ML API is running"}
-```
-
-### `POST /predict`
-
-Send a JSON object containing 13 numeric features in the exact order below:
-
-1. Alcohol
-2. Malic acid
-3. Ash
-4. Alcalinity of ash
-5. Magnesium
-6. Total phenols
-7. Flavanoids
-8. Nonflavanoid phenols
-9. Proanthocyanins
-10. Color intensity
-11. Hue
-12. OD280/OD315 of diluted wines
-13. Proline
-
-Example request:
-
-```json
-{
-  "features": [13.2, 1.78, 2.14, 11.2, 100, 2.65, 2.76, 0.26, 1.28, 4.38, 1.05, 3.4, 1050]
-}
-```
-
-Example response:
-
-```json
-{
-  "predicted_class": 0,
-  "class_name": "class_0"
-}
-```
-
-The feature values must be in the listed order. A prediction is a model output; checking whether it is correct requires knowing the sample's actual class.
-
-## Build and run with Docker
-
-Build the image from the project directory:
-
 ```bash
-docker build -t wine-ml-api .
+streamlit run streamlit_app.py
 ```
 
-Run the container and publish its port:
+Open http://localhost:8501 for the interface, http://localhost:8000/docs for the API, and http://localhost:5000 for MLflow.
 
-```bash
-docker run --rm -p 8000:8000 wine-ml-api
+## API
+
+`POST /predict` takes a JSON object with 13 numeric features in this order: Alcohol, Malic acid, Ash, Alcalinity of ash, Magnesium, Total phenols, Flavanoids, Nonflavanoid phenols, Proanthocyanins, Color intensity, Hue, OD280/OD315 of diluted wines, and Proline.
+
+```json
+{"features": [13.2, 1.78, 2.14, 11.2, 100, 2.65, 2.76, 0.26, 1.28, 4.38, 1.05, 3.4, 1050]}
 ```
 
-Then visit `http://127.0.0.1:8000/docs` to try the API. If host port 8000 is already in use, use `-p 8001:8000` and open `http://127.0.0.1:8001/docs` instead.
+The response includes the predicted class number and name. The frontend sends the entered measurements to this API.
