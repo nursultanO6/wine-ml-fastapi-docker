@@ -10,8 +10,12 @@ services:
   api:
     build: .
     command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      PREDICTION_DB_PATH: /data/wine_predictions.sqlite
     ports:
       - "8000:8000"
+    volumes:
+      - ./data:/data
 
   frontend:
     build: .
@@ -22,6 +26,14 @@ services:
       - "8501:8501"
     depends_on:
       - api
+
+  batch_predictor:
+    build: .
+    command: ["python", "batch_predict.py", "--schedule", "--interval-seconds", "300"]
+    environment:
+      PREDICTION_DB_PATH: /data/wine_predictions.sqlite
+    volumes:
+      - ./data:/data
 
 volumes:
   mlflow_data:

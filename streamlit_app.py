@@ -29,5 +29,15 @@ if submitted:
         response.raise_for_status()
         result = response.json()
         st.success(f"Predicted class: {result['class_name']} (class {result['predicted_class']})")
+        if "input_data_id" in result:
+            st.info(
+                f"Saved input row #{result['input_data_id']}. "
+                "The batch pipeline will add its database prediction on the next run."
+            )
+        else:
+            st.warning(
+                "This API version did not confirm saving the input. Restart or rebuild the API, "
+                "then try again."
+            )
     except requests.RequestException as exc:
         st.error(f"Could not reach the prediction API at {API_URL}: {exc}")

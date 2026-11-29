@@ -32,6 +32,50 @@ Stop the services with:
 docker compose down
 ```
 
+## Scheduled batch prediction pipeline
+
+`batch_predict.py` reads unprocessed wine feature rows from SQLite, loads the
+trained `model.joblib`, and writes one prediction per input row. Predictions
+include a UTC timestamp. The database has an `input_data` table with one column
+per Wine feature, and a `predictions` table linked to its input row. A unique
+constraint prevents duplicate predictions when the scheduled job runs again.
+Requests made in the Streamlit app are also saved to `input_data`; the next batch
+run stores their prediction in `predictions`.
+
+Run one batch locally (install the project dependencies first):
+
+```bash
+python batch_predict.py --once
+```
+
+The first run creates `data/wine_predictions.sqlite` and seeds `input_data`
+with the scikit-learn Wine dataset, so the pipeline has sample rows to process.
+Later runs only predict rows that do not already have a result. To keep it
+running every five minutes:
+
+```bash
+python batch_predict.py --schedule --interval-seconds 300
+```
+
+To run the scheduled job in the background with the rest of the stack, use
+`docker compose up --build -d`. The `batch_predictor` service runs immediately
+and repeats every five minutes; its SQLite database is stored at
+`data/wine_predictions.sqlite`, so DataGrip can open the same file. View its
+logs with `docker compose logs -f batch_predictor`.
+
+New rows can be added to `input_data` using the 13 feature columns described in
+the API section. For example, with SQLite installed, this PowerShell command
+adds a sample row to the local database:
+
+```powershell
+sqlite3 data/wine_predictions.sqlite "INSERT INTO input_data (alcohol, malic_acid, ash, alcalinity_of_ash, magnesium, total_phenols, flavanoids, nonflavanoid_phenols, proanthocyanins, color_intensity, hue, od280_od315_of_diluted_wines, proline) VALUES (13.2, 1.78, 2.14, 11.2, 100, 2.65, 2.76, 0.26, 1.28, 4.38, 1.05, 3.4, 1050);"
+```
+
+The next batch run picks up that row and stores the predicted label (`class_0`,
+`class_1`, or `class_2`) and prediction time. The assignment submission asks
+for a GitHub repository link; this workspace is connected to the existing
+repository `https://github.com/nursultanO6/wine-ml-fastapi-docker`.
+
 MLflow's database and artifacts are stored in the `mlflow_data` Docker volume, so they remain available after stopping the services. To remove that saved tracking data as well, use `docker compose down -v`.
 
 ## Run without Docker

@@ -6,6 +6,7 @@ from typing import Annotated
 import joblib
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
+from prediction_store import add_input_row
 
 
 MODEL_PATH = Path(__file__).resolve().parent / "model.joblib"
@@ -43,9 +44,11 @@ def root() -> dict[str, str]:
 
 @app.post("/predict")
 def predict(request: PredictionRequest) -> dict[str, int | str]:
-    """Predict the Wine dataset class for one feature vector."""
+    """Predict now and queue the submitted feature row for batch storage."""
     predicted_class = int(model.predict([request.features])[0])
+    input_data_id = add_input_row(request.features)
     return {
         "predicted_class": predicted_class,
         "class_name": target_names[predicted_class],
+        "input_data_id": input_data_id,
     }
